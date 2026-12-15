@@ -1,0 +1,59 @@
+name: Deploy Special Edition
+
+on:
+  workflow_call:
+    inputs:
+      slug:
+        required: true
+        type: string
+      bucket:
+        required: true
+        type: string
+      role-arn:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build website
+        run: npm run build
+
+      - name: Authenticate with AWS
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ inputs.role-arn }}
+          aws-region: us-east-2
+
+      - name: Deploy to S3
+        env:
+          BUCKET: ${{ inputs.bucket }}
+          SLUG: ${{ inputs.slug }}
+        run: |
+          aws s3 cp dist/ "s3://$BUCKET/$SLUG/" \
+            --recursive \
+            --exclude "index.html" \
+            --cache-control "public,max-age=60"
+
+          aws s3 cp dist/index.html "s3://$BUCKET/$SLUG/index.html" \
+            --cache-control "public,max-age=60"
