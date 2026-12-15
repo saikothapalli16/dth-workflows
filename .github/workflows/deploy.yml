@@ -37,7 +37,9 @@ jobs:
         run: npm ci
 
       - name: Build website
-        run: npm run build
+        env:
+          SLUG: ${{ inputs.slug }}
+        run: npm run build -- --base "/$SLUG/"
 
       - name: Authenticate with AWS
         uses: aws-actions/configure-aws-credentials@v6.3.2
